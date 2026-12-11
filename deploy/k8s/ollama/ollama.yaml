@@ -1,0 +1,175 @@
+# CPU inference, scaled by the HPA on CPU (docs/kubernetes.md § Scaling and self-healing).
+# One request at a time per pod and a fixed context keep a pod's memory predictable on a
+# 2 GB worker, and make load show up as CPU. Runs on the worker VMs only: a scale-down
+# does not honour a mere preference, and left the last pod on the server (the laptop,
+# whose memory is the tightest). The HPA's maximum of 2 is one pod per worker.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  labels:
+    app.kubernetes.io/name: ollama
+spec:
+  selector:
+    app.kubernetes.io/name: ollama
+  ports:
+    - name: http
+      port: 11434
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ollama
+  labels:
+    app.kubernetes.io/name: ollama
+spec:
+  # No replicas field: the HPA owns the count, and a value here would reset it on every apply.
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ollama
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ollama
+    spec:
+      nodeSelector:
+        kano-proxy.dev/role: worker
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: ollama
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: ollama
+          image: 10.97.0.1:5000/kano-proxy-ollama:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: OLLAMA_NUM_PARALLEL
+              value: "1"
+            - name: OLLAMA_MAX_LOADED_MODELS
+              value: "1"
+            - name: OLLAMA_CONTEXT_LENGTH
+              value: "2048"
+            - name: OLLAMA_KEEP_ALIVE
+              value: "-1"
+          ports:
+            # The Service targets the tag sidecar (`http`), not this port.
+            - name: ollama
+              containerPort: 11434
+          # Ready only once the model is in memory, so a scaled-out pod takes traffic warm.
+          startupProbe:
+            exec:
+              command: ["sh", "-c", 'OLLAMA_HOST=127.0.0.1:11434 ollama run "$OLLAMA_DEMO_MODEL" ""']
+            periodSeconds: 5
+            timeoutSeconds: 60
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: { path: /, port: ollama }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /, port: ollama }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # The same gap as web's, and costlier here: a connection refused by a pod that is
+          # shutting down reaches the tunnel as an `offline` fault, which benches the provider
+          # for 60 s (docs/cli.md § Failover semantics).
+          lifecycle:
+            preStop:
+              sleep: { seconds: 10 }
+          # Measured with qwen2.5:0.5b and a 2048-token context: ~480 MiB right after start,
+          # ~700 MiB after two days of use including load tests.
+          resources:
+            requests:
+              cpu: 800m
+              memory: 768Mi
+            limits:
+              cpu: "2"
+              memory: 1280Mi
+        # Relays to Ollama and stamps each reply with <pod>@<node> for the chat page
+        # (tag.conf.template, docs/kubernetes.md § Chat demo page).
+        - name: tag
+          image: 10.97.0.1:5000/library/nginx:1.28-alpine
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          ports:
+            - name: http
+              containerPort: 11435
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+          lifecycle:
+            preStop:
+              sleep: { seconds: 10 }
+          volumeMounts:
+            - name: tag-config
+              mountPath: /etc/nginx/templates
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: tag-config
+          configMap:
+            name: ollama-tag
+            items:
+              - key: tag.conf.template
+                # Replaces the image's default server on :80.
+                path: default.conf.template
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ollama
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ollama
+  minReplicas: 1
+  # One pod per worker. Each worker has 2 vCPUs and one Ollama pod already uses both; a
+  # second pod on the same worker only shares them. Measured under the load test: 2 pods
+  # (one per worker) finished ~20 requests per 30 s, 4 pods (two per worker) ~13, no more
+  # than 1 pod (~14).
+  maxReplicas: 2
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      # One long chat answer drives a pod to its 2-CPU limit, ~250 % of the 800m request,
+      # for a few seconds, and metrics-server refreshes a pod's figure only every 15-30 s, so
+      # that one burst can read as high for over 30 s. Only load sustained for 60 s scales.
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 30

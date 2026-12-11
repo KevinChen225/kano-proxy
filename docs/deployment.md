@@ -15,6 +15,10 @@ Point `DOMAIN`'s DNS at the machine and open port 80 and 443 to it. Caddy obtain
 
 If you already run a reverse proxy, delete the `caddy` service and send `/api/*`, `/openai/*`, `/anthropic/*`, `/g/*`, `/cli/v1/*` and `/health` to the server on `:8787` and everything else to the web app on `:80` (`/cli/authorize` is a page of the web app and must stay with it, which the `/cli/v1/` prefix leaves alone). Do not buffer responses and allow long idle gaps: model streams and the CLI tunnel are long-lived connections.
 
+### Kubernetes
+
+The same images also run on a small k3s cluster, with a local Ollama behind the CLI tunnel, autoscaling, self-healing and monitoring: [kubernetes.md](./kubernetes.md). Compose remains the reference deployment.
+
 ## Domains
 
 One hostname serves both the UI and the API; that is the arrangement the app assumes. Public LLM bases and the admin "copy base URL" button use the page's origin, so neither the server nor the web app hard-codes a domain.

@@ -1,0 +1,61 @@
+# A plain registry for the images built on the laptop. It has no authentication, so it
+# binds the Multipass bridge address only (never the Wi-Fi interface): whoever can push
+# to it chooses what the nodes run (docs/kubernetes.md § Registry).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kano-registry
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry
+  namespace: kano-registry
+  labels:
+    app.kubernetes.io/name: registry
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: registry
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: registry
+    spec:
+      hostNetwork: true
+      nodeSelector:
+        kano-proxy.dev/role: server
+      containers:
+        - name: registry
+          image: registry:2
+          env:
+            - name: REGISTRY_HTTP_ADDR
+              value: 10.97.0.1:5000
+            - name: REGISTRY_STORAGE_DELETE_ENABLED
+              value: "true"
+          ports:
+            - containerPort: 5000
+              hostPort: 5000
+          readinessProbe:
+            httpGet:
+              host: 10.97.0.1
+              path: /v2/
+              port: 5000
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/registry
+      volumes:
+        - name: data
+          hostPath:
+            path: /var/lib/kano-registry
+            type: DirectoryOrCreate

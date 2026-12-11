@@ -1,0 +1,86 @@
+# The kano-proxy CLI running `tunnel start` inside the cluster (docs/kubernetes.md).
+# - The CLI speaks plain HTTP only to loopback, so a socat sidecar listens on
+#   127.0.0.1:8787 and forwards to the api Service; the hop stays inside the pod.
+# - The state file rotates its refresh token on every use, so it lives on a PVC, and the
+#   pod is pinned to the server node with it. Sign-in and providers are set up once with
+#   `make tunnel-login` / `make tunnel-providers`; until then the container waits.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tunnel-state
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tunnel
+  labels:
+    app.kubernetes.io/name: tunnel
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tunnel
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tunnel
+    spec:
+      nodeSelector:
+        kano-proxy.dev/role: server
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: api-forward
+          image: 10.97.0.1:5000/library/alpine/socat:1.8.1.3
+          args: ["TCP-LISTEN:8787,bind=127.0.0.1,fork,reuseaddr", "TCP:api:8787"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+        - name: tunnel
+          image: 10.97.0.1:5000/kano-proxy-cli:dev
+          command: ["bash", "-c"]
+          args:
+            - |
+              state=/state/state.json
+              until [ -s "$state" ] && grep -q '"refresh_token"' "$state" && grep -q '"slug"' "$state"; do
+                echo "waiting for sign-in and providers: make tunnel-login, then make tunnel-providers"
+                sleep 15
+              done
+              # The CLI treats a failed token refresh as a revoked sign-in and drops that provider
+              # for good. After a reboot the tunnel can start before the API: two of three providers
+              # were dropped while the process stayed up. So wait until the API answers /health.
+              until (exec 3<>/dev/tcp/127.0.0.1/8787 && printf 'GET /health HTTP/1.0\r\n\r\n' >&3 &&
+                     IFS= read -r line <&3 && [[ $line == *" 200 "* ]]) 2>/dev/null; do
+                echo "waiting for the API at http://127.0.0.1:8787/health"
+                sleep 3
+              done
+              exec kano-proxy --state "$state" tunnel start
+          env:
+            - name: HOME
+              value: /state
+          resources:
+            requests:
+              cpu: 20m
+              memory: 16Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: state
+              mountPath: /state
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: tunnel-state

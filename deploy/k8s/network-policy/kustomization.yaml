@@ -1,0 +1,7 @@
+# Default-deny ingress for the kano-proxy namespace, then only the paths the app uses
+# (docs/kubernetes.md § Network policy). Enforced by k3s's bundled kube-router.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kano-proxy
+resources:
+  - policies.yaml

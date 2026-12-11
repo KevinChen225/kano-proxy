@@ -26,3 +26,10 @@ apps/cli/target/
 
 # Runtime data mounted into the compose stack (certificates, database files)
 /data/
+
+# Kubernetes demo (docs/kubernetes.md): real secrets and the generated image-tag overlay
+deploy/k8s/app/secret.env
+deploy/k8s/loadtest/secret.env
+deploy/k8s/chat/secret.env
+deploy/k8s/monitoring/grafana.env
+deploy/k8s/.build/

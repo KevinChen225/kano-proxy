@@ -1,0 +1,41 @@
+# Keeps the Ollama image on every node, so a pod the HPA adds starts in seconds instead
+# of waiting for a pull. The container only sleeps.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ollama-prepull
+  labels:
+    app.kubernetes.io/name: ollama-prepull
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ollama-prepull
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ollama-prepull
+    spec:
+      containers:
+        - name: hold
+          image: 10.97.0.1:5000/kano-proxy-ollama:dev
+          imagePullPolicy: IfNotPresent
+          # Not a bare `sleep`: as PID 1 it ignores SIGTERM, which held every VM shutdown
+          # (multipass stop) for systemd's 90 s stop timeout. The shell exits on TERM at once.
+          command: ["sh", "-c", "trap 'exit 0' TERM; sleep infinity & wait"]
+          resources:
+            requests:
+              cpu: 1m
+              memory: 4Mi
+            limits:
+              memory: 16Mi
+        # The tag sidecar's image, held for the same reason.
+        - name: hold-tag
+          image: 10.97.0.1:5000/library/nginx:1.28-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "trap 'exit 0' TERM; sleep infinity & wait"]
+          resources:
+            requests:
+              cpu: 1m
+              memory: 4Mi
+            limits:
+              memory: 16Mi

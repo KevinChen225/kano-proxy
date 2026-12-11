@@ -1,0 +1,6 @@
+# Daily database dump (docs/kubernetes.md § Backup and restore).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kano-proxy
+resources:
+  - backup.yaml

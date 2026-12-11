@@ -1,0 +1,96 @@
+# The API server. Exactly one replica with the Recreate strategy: the tunnel registry,
+# caches and daily sweep live in the process, and migrations run at start without a lock
+# (docs/kubernetes.md § Constraints from the code). Pinned to the server node so that
+# stopping a worker never takes the service down.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+spec:
+  selector:
+    app.kubernetes.io/name: api
+  ports:
+    - name: http
+      port: 8787
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api
+    spec:
+      nodeSelector:
+        kano-proxy.dev/role: server
+      initContainers:
+        - name: wait-for-db
+          image: 10.97.0.1:5000/library/postgres:17.12
+          command: ["sh", "-c", 'until pg_isready -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB"; do sleep 2; done']
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef: { name: kano-proxy-config, key: POSTGRES_USER }
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef: { name: kano-proxy-config, key: POSTGRES_DB }
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: api
+          image: 10.97.0.1:5000/kano-proxy-api:dev
+          envFrom:
+            - configMapRef:
+                name: kano-proxy-config
+            - secretRef:
+                name: kano-proxy-secrets
+          env:
+            # Compose builds the same URL from the POSTGRES_* values (docker-compose.yaml).
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef: { name: kano-proxy-config, key: POSTGRES_USER }
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef: { name: kano-proxy-config, key: POSTGRES_DB }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: kano-proxy-secrets, key: POSTGRES_PASSWORD }
+            - name: DATABASE_URL
+              value: postgres://$(DB_USER):$(DB_PASSWORD)@db:5432/$(DB_NAME)
+          ports:
+            - name: http
+              containerPort: 8787
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 1Gi

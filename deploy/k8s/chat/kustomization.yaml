@@ -1,0 +1,18 @@
+# The chat page that shows each answer's route (docs/kubernetes.md § Chat demo page).
+# Apply with `make chat`; open with `make ui` → http://localhost:8081. Local Ollama only.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kano-proxy
+resources:
+  - chat.yaml
+configMapGenerator:
+  # The hash suffix rolls the pod when the page or the server changes.
+  - name: chat-demo-app
+    files:
+      - app.py
+      - index.html
+secretGenerator:
+  # KANO_API_KEY=<a key from the Access page>; gitignored (template: secret.env.example).
+  - name: chat-key
+    envs:
+      - secret.env

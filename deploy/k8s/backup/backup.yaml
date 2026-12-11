@@ -1,0 +1,72 @@
+# pg_dump (custom format) every day at 03:00 Taipei time, newest 7 kept. `make backup-now` runs one
+# immediately. A dump is useless without TOKEN_ENCRYPTION_KEY: keep secret.env with it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-backups
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Asia/Taipei
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: db-backup
+        spec:
+          restartPolicy: OnFailure
+          nodeSelector:
+            kano-proxy.dev/role: server
+          containers:
+            - name: dump
+              image: 10.97.0.1:5000/library/postgres:17.12
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  # A new pod can start before the network policy admits its address;
+                  # wait for the database instead of failing the first attempt.
+                  until pg_isready -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q; do sleep 2; done
+                  file="/backups/kano-$(date +%Y-%m-%d-%H%M).dump"
+                  pg_dump -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f "$file.part"
+                  mv "$file.part" "$file"
+                  ls -1t /backups/kano-*.dump | tail -n +8 | xargs -r rm --
+                  echo "wrote $file"; ls -lh /backups
+              env:
+                - name: POSTGRES_USER
+                  valueFrom:
+                    configMapKeyRef: { name: kano-proxy-config, key: POSTGRES_USER }
+                - name: POSTGRES_DB
+                  valueFrom:
+                    configMapKeyRef: { name: kano-proxy-config, key: POSTGRES_DB }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: kano-proxy-secrets, key: POSTGRES_PASSWORD }
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              persistentVolumeClaim:
+                claimName: db-backups

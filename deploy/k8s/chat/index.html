@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chat on Kubernetes</title>
+<style>
+  /* Plain white page: black for emphasis, one gray for secondary text, thin lines;
+     colour only marks state (green ready, amber in transition, red failed). */
+  :root {
+    --bg: #ffffff; --ink: #111111; --muted: #6b7280; --line: #e5e7eb; --soft: #f5f5f5;
+    --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink); font-size: 15px; line-height: 1.5;
+    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+  }
+  header {
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+    padding: 16px 28px; border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 17px; font-weight: 600; margin: 0; }
+  main {
+    display: grid; grid-template-columns: minmax(320px, 5fr) minmax(360px, 6fr); gap: 20px;
+    padding: 20px 28px; height: calc(100% - 62px);
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+  .card h2 {
+    font-size: 12px; margin: 0 0 12px; color: var(--muted); font-weight: 600; letter-spacing: .06em;
+    text-transform: uppercase; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+
+  /* chat */
+  .chat { display: flex; flex-direction: column; min-height: 0; }
+  #log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 14px; min-height: 240px; }
+  .msg { max-width: 88%; padding: 9px 13px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; }
+  .msg.me { align-self: flex-end; background: var(--ink); color: #fff; }
+  .msg.ai { align-self: flex-start; background: var(--soft); cursor: pointer; }
+  .msg.ai.selected { outline: 1px solid var(--ink); }
+  .msg .cut { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .msg.note { align-self: center; background: none; color: var(--muted); font-size: 13px; padding: 2px; text-align: center; }
+  .msg.err { background: #fff; border: 1px solid var(--bad); color: var(--bad); }
+  [hidden] { display: none !important; }
+  /* one sample question opened from Recent requests, shown in place of the conversation */
+  #view { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 14px; min-height: 240px; }
+  .view-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+  .view-bar button { font-size: 13px; padding: 4px 10px; }
+  #view .msg.ai { cursor: default; }
+  form { display: flex; gap: 8px; }
+  textarea {
+    flex: 1; resize: none; height: 50px; padding: 12px; font: inherit; color: var(--ink);
+    background: #fff; border: 1px solid var(--line); border-radius: 8px; outline: none;
+  }
+  textarea:focus { border-color: var(--ink); }
+  button {
+    font: inherit; font-size: 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 14px; cursor: pointer;
+  }
+  button:hover { border-color: var(--ink); }
+  button.primary { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 500; }
+  button:disabled { opacity: .4; cursor: default; }
+
+  /* left column: the chat, and under it the two demo buttons */
+  .left { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+  .left .chat { flex: 1; }
+  .demo { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; }
+  .burst-opt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .burst-opt button { min-width: 180px; white-space: nowrap; }
+
+  /* right column */
+  .side { display: flex; flex-direction: column; gap: 20px; min-height: 0; overflow-y: auto; }
+  #hops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .hop { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: center; position: relative; padding-bottom: 6px; cursor: default; }
+  .hop:not(:last-child)::before {
+    content: ""; position: absolute; left: 11px; top: 22px; bottom: 0; width: 1px; background: var(--line);
+  }
+  .hop.done:not(:last-child)::before { background: var(--ink); }
+  .dot {
+    width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: #fff;
+    display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--muted); z-index: 1;
+  }
+  .hop.done .dot { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .hop.active .dot { border-color: var(--ink); color: var(--ink); animation: blink 1.2s ease-in-out infinite; }
+  .hop.failed .dot { border-color: var(--bad); background: var(--bad); color: #fff; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .hop .name { font-weight: 600; font-size: 14px; }
+  .hop .tag {
+    display: inline-block; font-family: ui-monospace, monospace; font-size: 12px; padding: 0 6px;
+    border: 1px solid var(--line); border-radius: 4px; margin-left: 8px;
+  }
+  .hop .tag.queued { font-family: inherit; border-color: var(--warn); color: var(--warn); }
+  .timing { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .timing b { color: var(--ink); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); font-size: 13px; }
+
+  .badge {
+    font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 1px 8px;
+    border: 1px solid var(--line); border-radius: 999px; color: var(--muted);
+  }
+  .badge.max { border-color: var(--bad); color: var(--bad); }
+  #nodes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .node { border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; }
+  .node.down { border-color: var(--bad); }
+  .node-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
+  .node-role { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .state { font-size: 12px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+  .state::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: currentColor; margin-right: 5px; vertical-align: middle;
+  }
+  .state.ok { color: var(--ok); }
+  .state.bad { color: var(--bad); }
+  .state.warn { color: var(--warn); }
+  .pod { border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; margin-top: 6px; }
+  .pod.serving { border-color: var(--ink); }
+  .pod.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { border-color: var(--ok); } }
+  .pod-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 6px; font-size: 13px; }
+  .answered { margin-top: 4px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .answered.some { color: var(--ink); font-weight: 600; }
+  .pod-name { font-family: ui-monospace, monospace; font-size: 12px; white-space: nowrap; }
+  .cpu { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--soft); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--ink); transition: width .6s; }
+  .nopods { color: var(--muted); font-size: 13px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+  tr.sel td { background: var(--soft); }
+  tbody tr { cursor: pointer; }
+  td.q { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mono { font-family: ui-monospace, monospace; font-size: 12px; }
+  .s-ok { color: var(--ok); font-weight: 600; } .s-bad { color: var(--bad); font-weight: 600; } .s-run { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Chat on Kubernetes</h1>
+</header>
+<main>
+  <div class="left">
+    <section class="card chat">
+      <h2>Chat</h2>
+      <div id="log"><div class="msg note">Ask something. Click any answer to see its route on the right.</div></div>
+      <div id="view" hidden>
+        <div class="view-bar"><span id="view-title"></span><button id="back" type="button">Back to chat</button></div>
+        <div class="msg me" id="view-q"></div>
+        <div class="msg ai" id="view-a"></div>
+      </div>
+      <form id="form">
+        <textarea id="q" placeholder="Ask a question (Enter sends)"></textarea>
+        <button class="primary" id="send">Send</button>
+      </form>
+    </section>
+    <section class="card demo">
+      <h2>Send sample questions together</h2>
+      <div class="burst-opt">
+        <button id="burst" type="button">Send 10 questions at once</button>
+        <span id="burst-hint"></span>
+      </div>
+      <div id="demo-status"></div>
+    </section>
+  </div>
+
+  <section class="side">
+    <div class="card">
+      <h2>Route of this answer <span id="route-id"></span></h2>
+      <div id="route"><div class="empty">No requests yet.</div></div>
+    </div>
+    <div class="card">
+      <h2>Ollama pods <span id="hpa"></span></h2>
+      <div id="nodes"><div class="empty">Loading…</div></div>
+    </div>
+    <div class="card">
+      <h2>Recent requests</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>#</th><th>Question</th><th>Lane</th><th>Pod @ node</th><th>First token</th><th>Done</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table></div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const secs = (ms) => ms == null ? "—" : (ms / 1000).toFixed(1) + " s";
+const short = (pod) => pod ? pod.split("-").slice(-1)[0] : "";
+
+const requests = [];        // newest first
+const chat = [];            // the conversation the chat box keeps
+const flashPods = new Set();
+let selected = null, seq = 0, cluster = null, drawQueued = false;
+let viewing = null;         // a sample question opened from Recent requests, shown in the chat card
+
+function draw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => { drawQueued = false; drawRoute(); drawRecent(); drawCluster(); drawDemo(); drawView(); });
+}
+
+// ---- one request -------------------------------------------------------------------
+function newRequest(question, bubble, t0) {
+  const r = { id: ++seq, q: question, t0: t0 ?? performance.now(), stage: "sending", text: "", bubble };
+  requests.unshift(r);
+  if (requests.length > 40) requests.pop();
+  if (!selected || selected.stage === "done" || selected.stage === "error" || bubble) selected = r;
+  return r;
+}
+
+// One event of the API's stream for request r. Throws on an in-stream error.
+function onEvent(r, ev) {
+  if (ev.error) throw new Error(ev.error.message || JSON.stringify(ev.error));
+  // The tag sidecar stamps "<provider>|<pod>@<node>" (kano-proxy names the provider in a
+  // header only on non-stream replies).
+  const fp = ev.system_fingerprint;
+  if (fp && fp.includes("@") && !r.pod) {
+    let where = fp;
+    if (fp.includes("|")) { const i = fp.indexOf("|"); r.provider = fp.slice(0, i); where = fp.slice(i + 1); }
+    [r.pod, r.node] = where.split("@");
+  }
+  const finish = ev.choices && ev.choices[0] && ev.choices[0].finish_reason;
+  if (finish) r.ended = true;
+  if (finish === "length") r.cut = true;
+  const piece = ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content;
+  if (piece) {
+    if (r.tFirst == null) { r.tFirst = performance.now() - r.t0; r.stage = "streaming"; }
+    r.text += piece;
+    if (r.bubble) r.bubble.firstChild.textContent = r.text;
+  }
+}
+
+function succeed(r) {
+  r.tDone = performance.now() - r.t0; r.stage = "done";
+  if (r.bubble && r.cut) r.bubble.appendChild(el("span", "cut", "(cut off at the length limit)"));
+  if (r.pod) { flashPods.add(r.pod); setTimeout(() => { flashPods.delete(r.pod); draw(); }, 1300); }
+}
+
+function fail(r, msg) {
+  r.stage = "error"; r.error = msg; r.tDone = performance.now() - r.t0;
+  if (r.bubble) { r.bubble.classList.add("err"); r.bubble.firstChild.textContent = "Failed: " + msg; }
+}
+
+async function errorOf(res) {
+  let msg = "HTTP " + res.status;
+  try { const j = await res.json(); msg = (j.error && (j.error.message || j.error)) || msg; } catch (_) {}
+  return typeof msg === "string" ? msg : JSON.stringify(msg);
+}
+
+// Calls onData with each `data:` payload of a server-sent-events body.
+async function readEvents(res, onData) {
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+      if (line.startsWith("data:")) onData(line.slice(5).trim());
+    }
+    draw();
+  }
+}
+
+async function ask(question, messages, bubble) {
+  const r = newRequest(question, bubble);
+  draw();
+  try {
+    const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages }) });
+    r.tHead = performance.now() - r.t0;
+    if (!res.ok) throw new Error(await errorOf(res));
+    r.stage = "queued"; draw();
+    await readEvents(res, (data) => {
+      if (data === "[DONE]") { r.ended = true; return; }
+      let ev; try { ev = JSON.parse(data); } catch (_) { return; }
+      onEvent(r, ev);
+    });
+    // A finished answer ends with a finish_reason and [DONE]; a stream that just stops (an
+    // upstream or pod went away mid-answer) is a failure, not a short answer.
+    if (!r.ended) throw new Error("the answer stopped before it finished");
+    succeed(r);
+  } catch (e) {
+    fail(r, e.message || String(e));
+  }
+  draw();
+  return r;
+}
+
+function addBubble(cls, text) {
+  const b = el("div", "msg " + cls); b.appendChild(document.createTextNode(text));
+  $("log").appendChild(b); $("log").scrollTop = $("log").scrollHeight;
+  return b;
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if (!q) return;
+  $("q").value = ""; $("send").disabled = true;
+  viewing = null; drawView();
+  addBubble("me", q);
+  chat.push({ role: "user", content: q });
+  const bubble = addBubble("ai", "…");
+  const r = await ask(q, chat.slice(), bubble);
+  bubble.addEventListener("click", () => { selected = r; draw(); });
+  if (r.stage === "done") chat.push({ role: "assistant", content: r.text }); else chat.pop();
+  $("send").disabled = false; $("q").focus();
+});
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } });
+// One demo: 10 sample questions sent together, each as a fresh conversation. The page sends
+// one request to /api/burst and chat-demo's server sends the 10 questions to the API at once,
+// streaming all 10 answers back over that one connection: a browser opens at most 6 HTTP/1.1
+// connections to one site, so it cannot hold 10 streaming answers open itself. With 4 requests
+// per lane, the 10 fill lane-1, lane-2 and lane-3 as 4 + 4 + 2; with two Ready Ollama pods the
+// Service spreads them over both. It is off during the load test, which holds 8 of the 12 lane
+// slots. The answers do not go into the chat: they show in Recent requests and on the pod
+// cards. The button stays off until every answer is in.
+const BURST = 10;
+let burstLeft = 0;   // questions of the running burst not yet answered
+$("burst").addEventListener("click", async () => {
+  burstLeft = BURST; draw();
+  const t0 = performance.now();
+  let rs = [];
+  try {
+    const res = await fetch("/api/burst", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ n: BURST }) });
+    if (!res.ok) throw new Error(await errorOf(res));
+    await readEvents(res, (data) => {
+      let m; try { m = JSON.parse(data); } catch (_) { return; }
+      if (m.questions) {
+        rs = m.questions.map((q) => newRequest(q, null, t0));
+        rs.forEach((r) => { r.tHead = performance.now() - t0; r.stage = "queued"; });
+        burstLeft = rs.length;
+        return;
+      }
+      const r = rs[m.i];
+      if (!r || r.stage === "done" || r.stage === "error") return;
+      if (m.ev) {
+        try { onEvent(r, m.ev); } catch (e) { fail(r, e.message || String(e)); burstLeft--; }
+      } else if (m.end) {
+        if (m.end === "done") succeed(r); else fail(r, m.msg || "failed");
+        burstLeft--;
+      }
+    });
+  } catch (e) {
+    if (!rs.length) { const r = newRequest("(10 sample questions)", null, t0); fail(r, e.message || String(e)); }
+  }
+  // The page's connection closed before every question ended.
+  rs.forEach((r) => { if (r.stage !== "done" && r.stage !== "error") fail(r, "the answer stopped before it finished"); });
+  burstLeft = 0; draw();
+});
+
+function drawDemo() {
+  const readyPods = cluster ? cluster.pods.filter((p) => p.ready && !p.terminating).length : 0;
+  const load = !!(cluster && cluster.load);
+  $("burst").disabled = burstLeft > 0 || load;
+  $("burst-hint").textContent = load ? "Off during the load test" : "";
+  $("demo-status").textContent = burstLeft > 0
+    ? `${burstLeft} of ${BURST} still answering…`
+    : "";
+}
+
+// ---- reading one request in the chat card -------------------------------------------
+// A question asked in the chat is shown where it is in the conversation; a sample question
+// (no bubble) is shown on its own in place of the conversation until Back to chat.
+function openRequest(r) {
+  selected = r;
+  viewing = r.bubble ? null : r;
+  draw(); drawView();
+  if (r.bubble) r.bubble.scrollIntoView({ block: "nearest" });
+}
+$("back").addEventListener("click", () => { viewing = null; draw(); });
+
+function drawView() {
+  const r = viewing;
+  $("view").hidden = !r; $("log").hidden = !!r;
+  for (const b of document.querySelectorAll("#log .msg.ai")) b.classList.toggle("selected", !!selected && b === selected.bubble);
+  if (!r) return;
+  $("view-title").textContent = `Sample question #${r.id}, not part of the chat`;
+  $("view-q").textContent = r.q;
+  const a = $("view-a");
+  a.classList.toggle("err", r.stage === "error");
+  a.textContent = r.stage === "error" ? "Failed: " + r.error : (r.text || "…");
+  if (r.stage === "done" && r.cut) a.appendChild(el("span", "cut", "(cut off at the length limit)"));
+}
+
+// ---- route card --------------------------------------------------------------------
+function drawRoute() {
+  const r = selected, box = $("route");
+  $("route-id").textContent = r ? "#" + r.id : "";
+  if (!r) return;
+  const reached = { sending: 2, queued: 5, streaming: 6, done: 7, error: r.tHead != null ? 3 : 2 }[r.stage];
+  const hops = [
+    ["Browser", "You send a question from this page"],
+    ["chat-demo", "This page's server adds the API key here, so the browser never sees it"],
+    ["kano-proxy api", "Checks the API key, logs the request, and takes the first free lane in the demo group"],
+    ["Lane", "lane-1 → lane-2 → lane-3: when one is full (4 requests), the next one takes it", r.provider],
+    ["tunnel", "kano-proxy's CLI carries the request from the api to Ollama"],
+    ["ollama Service", "k8s sends the request to one Ollama pod; it waits there until a pod is free", r.stage === "queued" ? "Queued" : null],
+    ["Ollama pod", "The pod and node that produced the answer", r.pod ? `${short(r.pod)} @ ${r.node}` : null],
+  ];
+  const ol = el("ol"); ol.id = "hops";
+  hops.forEach(([name, desc, tag], i) => {
+    let cls = "hop";
+    if (i < reached) cls += " done";
+    else if (i === reached) cls += r.stage === "error" ? " failed" : " active";
+    const li = el("li", cls); li.title = desc;  // the presenter explains each hop; hover shows it
+    li.appendChild(el("div", "dot", i < reached ? "✓" : String(i + 1)));
+    const t = el("div"); const n = el("span", "name", name);
+    t.appendChild(n);
+    if (tag) t.appendChild(el("span", tag === "Queued" ? "tag queued" : "tag", tag));
+    li.appendChild(t); ol.appendChild(li);
+  });
+  const timing = el("div", "timing");
+  const add = (label, val) => { const d = el("div"); d.appendChild(document.createTextNode(label + " ")); d.appendChild(el("b", null, val)); timing.appendChild(d); };
+  const now = performance.now() - r.t0;
+  add("First token", r.tFirst != null ? secs(r.tFirst) : (r.stage === "error" ? "—" : secs(now) + "…"));
+  add("Done", r.tDone != null ? secs(r.tDone) : "…");
+  if (r.stage === "error") timing.appendChild(el("div", "s-bad", "Failed: " + r.error));
+  box.replaceChildren(ol, timing);
+}
+
+// ---- recent table ------------------------------------------------------------------
+function drawRecent() {
+  const tb = $("recent"); tb.replaceChildren();
+  for (const r of requests.slice(0, 14)) {
+    const tr = el("tr", r === selected ? "sel" : "");
+    tr.addEventListener("click", () => openRequest(r));
+    tr.appendChild(el("td", null, "#" + r.id));
+    const q = el("td", "q", r.q); q.title = r.q; tr.appendChild(q);
+    const none = r.stage === "error" ? "—" : "…";
+    tr.appendChild(el("td", "mono", r.provider || none));
+    tr.appendChild(el("td", "mono", r.pod ? `${short(r.pod)} @ ${r.node}` : (r.stage === "error" ? "—" : "…")));
+    tr.appendChild(el("td", null, r.tFirst != null ? secs(r.tFirst) : none));
+    const st = el("td");
+    if (r.stage === "done") st.appendChild(el("span", "s-ok", secs(r.tDone)));
+    else if (r.stage === "error") { const s = el("span", "s-bad", "Failed"); s.title = r.error; st.appendChild(s); }
+    else st.appendChild(el("span", "s-run", "Running"));
+    tr.appendChild(st); tb.appendChild(tr);
+  }
+}
+
+// ---- cluster panel -----------------------------------------------------------------
+async function poll() {
+  try { const res = await fetch("/api/cluster"); if (res.ok) cluster = await res.json(); } catch (_) {}
+  draw();
+  setTimeout(poll, 1500);
+}
+
+function drawCluster() {
+  if (!cluster) return;
+  const h = cluster.hpa || {}, hb = $("hpa");
+  hb.replaceChildren();
+  if (h.max) {
+    hb.appendChild(el("span", "badge" + (h.current >= h.max ? " max" : ""),
+      `Replicas ${h.current ?? "?"}${h.desired !== h.current ? " → " + h.desired : ""} / max ${h.max}` + (h.current >= h.max ? " · AT MAX" : "")));
+    if (h.cpu_pct != null) hb.appendChild(el("span", "badge", `CPU ${h.cpu_pct}% (target 60%)`));
+  }
+  const serving = new Set(requests.filter((r) => r.pod && r.stage === "streaming").map((r) => r.pod));
+  // Every node, the server first; the role comes from the kano-proxy.dev/role label.
+  const order = { server: 0, worker: 1 };
+  const shown = [...cluster.nodes].sort((a, b) => (order[a.role] ?? 2) - (order[b.role] ?? 2) || a.name.localeCompare(b.name));
+  const grid = $("nodes"); grid.replaceChildren();
+  for (const n of shown) {
+    const box = el("div", "node" + (n.ready ? "" : " down"));
+    const head = el("div", "node-head"); head.appendChild(el("span", null, n.name));
+    head.appendChild(!n.ready ? el("span", "state bad", "NotReady")
+      : !n.schedulable ? el("span", "state warn", "Draining") : el("span", "state ok", "Ready"));
+    box.appendChild(head);
+    box.appendChild(el("div", "node-role", n.role === "server" ? "server · control plane (laptop)"
+      : n.role === "worker" ? "worker (VM)" : n.role || ""));
+    const pods = cluster.pods.filter((p) => p.node === n.name);
+    if (!pods.length) box.appendChild(el("div", "nopods", n.role === "server"
+      ? "Control plane: Ollama runs on the workers only" : "No Ollama pod right now"));
+    for (const p of pods) {
+      const card = el("div", "pod" + (serving.has(p.name) ? " serving" : "") + (flashPods.has(p.name) ? " flash" : ""));
+      const top = el("div", "pod-top"); const nm = el("span", "pod-name", "Pod " + short(p.name)); nm.title = p.name; top.appendChild(nm);
+      top.appendChild(p.terminating ? el("span", "state warn", "Terminating") : p.ready ? el("span", "state ok", "Ready") : el("span", "state warn", "Starting"));
+      card.appendChild(top);
+      const cpu = el("div", "cpu"), bar = el("div", "bar"), fill = el("i");
+      fill.style.width = Math.min(100, (p.cpu_m || 0) / 20) + "%";
+      bar.appendChild(fill); cpu.append(el("span", null, "CPU"), bar, el("span", null, p.cpu_m == null ? "—" : `${p.cpu_m}m`));
+      card.appendChild(cpu);
+      // Answers this page received from this pod (of its last 40 requests).
+      const answered = requests.filter((r) => r.pod === p.name && r.stage === "done").length;
+      card.appendChild(el("div", "answered" + (answered ? " some" : ""), `answered ${answered}`));
+      box.appendChild(card);
+    }
+    grid.appendChild(box);
+  }
+}
+
+setInterval(() => { if (selected && selected.stage !== "done" && selected.stage !== "error") draw(); }, 200);
+poll();
+$("q").focus();
+</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+# The `tag` sidecar in each Ollama pod (docs/kubernetes.md § Chat demo page). It relays to
+# Ollama on loopback and rewrites the reply's system_fingerprint to <provider>|<pod>@<node>,
+# so the chat page can show which CLI provider, pod and node produced an answer. Each CLI
+# provider targets http://ollama:11434/p/<slug>/v1; the prefix is stripped here. kano-proxy
+# names the provider in a header only on non-stream replies (docs/api.md § Served upstream
+# headers), so a streamed answer can carry it only this way. The nginx image fills in
+# ${POD_NAME} and ${NODE_NAME} from the environment when the container starts; nginx
+# variables such as $prov are left alone.
+server {
+    listen 11435;
+
+    # Close the client connection after every reply. The tunnel reuses its connections to
+    # the ollama Service, and the Service picks a pod only when a connection opens, so with
+    # keep-alive every request stayed on the first pod and pods added by the HPA got none.
+    keepalive_timeout 0;
+
+    location ~ ^/p/(?<prov>[a-z0-9-]+)(?<rest>/.*)$ {
+        proxy_pass http://127.0.0.1:11434$rest$is_args$args;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Accept-Encoding "";
+        proxy_buffering off;
+        proxy_read_timeout 30m;
+        proxy_send_timeout 30m;
+        client_max_body_size 64m;
+
+        sub_filter_types application/json text/event-stream application/x-ndjson;
+        sub_filter '"system_fingerprint":"fp_ollama"' '"system_fingerprint":"$prov|${POD_NAME}@${NODE_NAME}"';
+        sub_filter_once off;
+    }
+
+    # Unprefixed requests (a target registered without /p/<slug>) get <pod>@<node>.
+    location / {
+        proxy_pass http://127.0.0.1:11434;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        # sub_filter only sees uncompressed bodies.
+        proxy_set_header Accept-Encoding "";
+        # Pass streamed tokens on as they come.
+        proxy_buffering off;
+        proxy_read_timeout 30m;
+        proxy_send_timeout 30m;
+        client_max_body_size 64m;
+
+        sub_filter_types application/json text/event-stream application/x-ndjson;
+        sub_filter '"system_fingerprint":"fp_ollama"' '"system_fingerprint":"${POD_NAME}@${NODE_NAME}"';
+        sub_filter_once off;
+    }
+}

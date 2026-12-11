@@ -1,0 +1,13 @@
+# The local model and the tunnel that brings it into kano-proxy (docs/kubernetes.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kano-proxy
+resources:
+  - ollama.yaml
+  - prepull.yaml
+  - tunnel.yaml
+configMapGenerator:
+  # nginx config of the tag sidecar; the hash suffix rolls the pods when it changes.
+  - name: ollama-tag
+    files:
+      - tag.conf.template

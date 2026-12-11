@@ -1,0 +1,7 @@
+# Cluster-level pieces (docs/kubernetes.md § Cluster setup): the image registry and
+# Traefik's timeouts. The *.example files are node configuration, copied by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - registry.yaml
+  - traefik-config.yaml

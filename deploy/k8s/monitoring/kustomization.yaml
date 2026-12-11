@@ -1,0 +1,23 @@
+# Prometheus + Grafana through k3s's HelmChart controller (no helm binary needed), and the
+# demo dashboard (docs/kubernetes.md § Monitoring).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - kube-prometheus-stack.yaml
+secretGenerator:
+  # Grafana's admin login; real values in the gitignored grafana.env.
+  - name: grafana-admin
+    namespace: monitoring
+    envs:
+      - grafana.env
+configMapGenerator:
+  - name: kano-proxy-demo-dashboard
+    namespace: monitoring
+    files:
+      - kano-proxy-demo.json=dashboard.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+generatorOptions:
+  disableNameSuffixHash: true

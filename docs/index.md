@@ -22,6 +22,7 @@ Multi-tenant **subscription account-pool** proxy: OpenAI-compatible and Anthropi
 | [changelog.md](./changelog.md) | Release notes from GitHub, running version, caching + sanitization |
 | [project-structure.md](./project-structure.md) | Monorepo layout and module boundaries |
 | [deployment.md](./deployment.md) | Running the server: configuration, domains, database, local dev and releases |
+| [kubernetes.md](./kubernetes.md) | Optional k3s deployment for a demo cluster: manifests, the single-replica API, Ollama behind the in-cluster CLI tunnel, HPA, self-healing, monitoring, network policy, backups, and where it differs from production |
 | [logging.md](./logging.md) | What is logged (no content) |
 | [testing.md](./testing.md) | Test strategy, cost-safety rules, commands |
 

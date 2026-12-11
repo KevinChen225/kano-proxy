@@ -1,0 +1,97 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" version="24.0.0">
+  <diagram id="Simple flow" name="Simple flow">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="660" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c2" value="How a question gets answered" style="text;html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=26;align=left;verticalAlign=middle;fontColor=#333333;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="10" width="1200" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;b&gt;① User asks&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#444444&quot;&gt;types in the chat page&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="30" y="150" width="210" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;b&gt;② kano-proxy&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#444444&quot;&gt;checks the API key,&lt;br&gt;logs the request&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="290" y="150" width="210" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="&lt;b&gt;③ Is a lane&lt;br&gt;free?&lt;/b&gt;" style="rhombus;whiteSpace=wrap;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="550" y="135" width="220" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" value="&lt;b&gt;④ tunnel&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#444444&quot;&gt;carries the request&lt;br&gt;into k8s, to Ollama&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="830" y="150" width="210" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" value="&lt;b&gt;⑤ k8s picks a pod&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#444444&quot;&gt;sends it to one&lt;br&gt;Ollama pod at random&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="150" width="210" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" value="&lt;b&gt;⑥ Ollama answers&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#444444&quot;&gt;the model writes the reply&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1330" y="150" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=11;endArrow=block;endFill=1;strokeColor=#444444;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c3" target="c4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=11;endArrow=block;endFill=1;strokeColor=#444444;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c4" target="c5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=15;endArrow=block;endFill=1;strokeColor=#444444;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c5" target="c6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=11;endArrow=block;endFill=1;strokeColor=#444444;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c6" target="c7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=11;endArrow=block;endFill=1;strokeColor=#444444;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="c7" target="c8">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c14" value="The answer streams back to the screen, word by word" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=15;endArrow=block;endFill=1;strokeColor=#d79b00;labelBackgroundColor=#ffffff;dashed=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c8" target="c3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1430" y="95" />
+              <mxPoint x="135" y="95" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c15" value="&lt;b&gt;Reply &quot;unavailable&quot;&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#444444&quot;&gt;error 503, try again later&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="560" y="350" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c16" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=15;endArrow=block;endFill=1;strokeColor=#444444;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="c5" target="c15">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c17" value="&lt;b&gt;HPA autoscaling&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:13px;color:#444444&quot;&gt;Ollama too busy (high CPU) → add pods; remove them when idle&lt;/span&gt;" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=16;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1090" y="350" width="440" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c18" value="add pods" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=14;endArrow=block;endFill=1;strokeColor=#82b366;labelBackgroundColor=#ffffff;dashed=1;exitX=0.2386;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="c17" target="c7">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c19" value="• &lt;b&gt;Lanes&lt;/b&gt; decide &lt;b&gt;whether a request gets in&lt;/b&gt;: 3 lanes × 4 at a time = at most 12 questions at once.&lt;br&gt;• The &lt;b&gt;number of Ollama pods&lt;/b&gt; decides &lt;b&gt;how long it waits&lt;/b&gt;: more pods, shorter queue." style="text;html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=15;align=left;verticalAlign=top;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="30" y="480" width="1000" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="c20" value="Colors" style="rounded=1;whiteSpace=wrap;html=1;arcSize=3;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;fontStyle=1;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;container=1;collapsible=0;fillColor=#ffffff;strokeColor=#bbbbbb;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="470" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" value="" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="c20">
+          <mxGeometry x="12" y="34" width="26" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c22" value="kano-proxy" style="text;html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;align=left;verticalAlign=middle;fontColor=#333333;" vertex="1" parent="c20">
+          <mxGeometry x="46" y="32" width="175" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c23" value="" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="c20">
+          <mxGeometry x="12" y="64" width="26" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c24" value="Kubernetes" style="text;html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;align=left;verticalAlign=middle;fontColor=#333333;" vertex="1" parent="c20">
+          <mxGeometry x="46" y="62" width="175" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c25" value="" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="c20">
+          <mxGeometry x="12" y="94" width="26" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c26" value="AI model" style="text;html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;align=left;verticalAlign=middle;fontColor=#333333;" vertex="1" parent="c20">
+          <mxGeometry x="46" y="92" width="175" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="c27" value="" style="rounded=1;whiteSpace=wrap;html=1;arcSize=8;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="c20">
+          <mxGeometry x="12" y="124" width="26" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="c28" value="User" style="text;html=1;whiteSpace=wrap;fontFamily=Noto Sans CJK TC,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;fontSize=13;align=left;verticalAlign=middle;fontColor=#333333;" vertex="1" parent="c20">
+          <mxGeometry x="46" y="122" width="175" height="24" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

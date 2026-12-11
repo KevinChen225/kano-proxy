@@ -1,0 +1,25 @@
+# The Caddyfile's split (deploy/caddy/Caddyfile, docs/deployment.md): the API owns these
+# paths, everything else is the web app's. /cli/authorize is a web page, which the
+# /cli/v1 prefix leaves alone. No host rule: the node address and the localhost
+# port-forward both reach it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kano-proxy
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          # Trailing slashes, as in the Caddyfile (/api/* …): Traefik matches Prefix paths as
+          # plain string prefixes, so a bare /g would also send the web app's /groups page
+          # to the API.
+          - { path: /api/, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+          - { path: /openai/, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+          - { path: /anthropic/, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+          - { path: /g/, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+          - { path: /cli/v1/, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+          # Prefix, not Exact: Traefik ranks rules by length, and Path(`/health`) ties with
+          # PathPrefix(`/`) (both 15 characters), which let the web app answer /health.
+          - { path: /health, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: web, port: { name: http } } } }

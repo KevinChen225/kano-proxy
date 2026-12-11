@@ -1,0 +1,72 @@
+# kube-prometheus-stack trimmed for a laptop: no Alertmanager, 6 h retention, resource
+# limits, and the control-plane scrapers k3s does not expose turned off. Everything runs
+# on the server node; node-exporter runs on every node.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: kube-prometheus-stack
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: 94.5.0
+  targetNamespace: monitoring
+  valuesContent: |-
+    alertmanager:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    defaultRules:
+      create: false
+    prometheusOperator:
+      nodeSelector:
+        kano-proxy.dev/role: server
+      resources:
+        requests: { cpu: 20m, memory: 64Mi }
+        limits: { memory: 256Mi }
+    prometheus:
+      prometheusSpec:
+        retention: 6h
+        scrapeInterval: 15s
+        evaluationInterval: 15s
+        nodeSelector:
+          kano-proxy.dev/role: server
+        resources:
+          requests: { cpu: 100m, memory: 400Mi }
+          limits: { memory: 1Gi }
+    kube-state-metrics:
+      nodeSelector:
+        kano-proxy.dev/role: server
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { memory: 128Mi }
+    prometheus-node-exporter:
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { memory: 64Mi }
+    grafana:
+      nodeSelector:
+        kano-proxy.dev/role: server
+      admin:
+        existingSecret: grafana-admin
+        userKey: admin-user
+        passwordKey: admin-password
+      service:
+        type: NodePort
+        nodePort: 30300
+      # Grafana 13 was OOM-killed at start with a 256Mi limit.
+      resources:
+        requests: { cpu: 20m, memory: 160Mi }
+        limits: { memory: 512Mi }
+      defaultDashboardsTimezone: browser
+      sidecar:
+        dashboards:
+          enabled: true
+          label: grafana_dashboard
+          labelValue: "1"

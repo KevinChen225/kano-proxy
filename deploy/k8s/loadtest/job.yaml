@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadtest
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: loadtest
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        kano-proxy.dev/role: server
+      containers:
+        - name: k6
+          image: 10.97.0.1:5000/library/grafana/k6:1.8.3
+          imagePullPolicy: IfNotPresent
+          # A new pod's first connections are refused until the network policy admits it:
+          # wait quietly for the API, then start the load.
+          command: ["sh", "-c"]
+          args:
+            - |
+              until wget -q -T 2 -O /dev/null http://api:8787/health; do sleep 1; done
+              exec k6 run /scripts/script.js
+          env:
+            - name: KANO_API_KEY
+              valueFrom:
+                secretKeyRef: { name: loadtest-key, key: KANO_API_KEY }
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+      volumes:
+        - name: script
+          configMap:
+            name: loadtest-script

@@ -1,0 +1,18 @@
+# On-demand load against the demo model group (docs/kubernetes.md). Local Ollama only:
+# no paid upstream is reached. Run with `make load`, stop with `make load-stop`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kano-proxy
+resources:
+  - job.yaml
+configMapGenerator:
+  - name: loadtest-script
+    files:
+      - script.js
+secretGenerator:
+  # KANO_API_KEY=<a key from the Access page>; gitignored (template: secret.env.example).
+  - name: loadtest-key
+    envs:
+      - secret.env
+generatorOptions:
+  disableNameSuffixHash: true

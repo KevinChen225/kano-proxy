@@ -1,0 +1,94 @@
+# The web app and documentation site: static files, so it can run anywhere and in any
+# number. Two replicas spread over nodes, never fewer than one ready (PDB + maxUnavailable 0),
+# and moved off a dead node after 30 s instead of the default 300 s. No HPA: the demo's
+# load goes to the API and Ollama, so web's CPU would never move (docs/kubernetes.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+spec:
+  selector:
+    app.kubernetes.io/name: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app.kubernetes.io/name: web
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: web
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: web
+          image: 10.97.0.1:5000/kano-proxy-web:dev
+          env:
+            - name: DOMAIN
+              valueFrom:
+                configMapKeyRef: { name: kano-proxy-config, key: DOMAIN }
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet: { path: /index.html, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /index.html, port: http }
+            periodSeconds: 20
+          # Keep serving for a moment after the pod is marked for deletion: Traefik drops it
+          # from its endpoints asynchronously, and without this a rolling update failed a few
+          # requests that still reached an nginx already shutting down.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web

@@ -1,0 +1,9 @@
+# /etc/rancher/k3s/config.yaml on the laptop (the k3s server), then:
+#   sudo systemctl restart k3s
+# Binds the cluster to the Multipass bridge instead of the Wi-Fi address, which changes
+# with every network (docs/kubernetes.md § Addresses that survive a network change).
+node-ip: 10.97.0.1
+advertise-address: 10.97.0.1
+tls-san:
+  - 10.97.0.1
+flannel-iface: mpqemubrzone1

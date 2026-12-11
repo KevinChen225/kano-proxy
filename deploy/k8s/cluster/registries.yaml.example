@@ -1,0 +1,7 @@
+# /etc/rancher/k3s/registries.yaml on EVERY node (server and agents), then restart
+# k3s (server) or k3s-agent (agents). Lets containerd pull the demo images over plain
+# HTTP from the registry on the Multipass bridge (docs/kubernetes.md § Registry).
+mirrors:
+  "10.97.0.1:5000":
+    endpoint:
+      - "http://10.97.0.1:5000"

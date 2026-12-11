@@ -1,0 +1,16 @@
+# The non-secret half of the compose .env (docs/deployment.md § Configuration).
+# Sign-in goes through a port-forward on localhost:8080: Google OAuth refuses bare-IP
+# redirect URIs and the demo cluster has no domain (docs/kubernetes.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kano-proxy-config
+data:
+  APP_URL: http://localhost:8080
+  GOOGLE_REDIRECT_URI: http://localhost:8080/api/auth/callback
+  POSTGRES_USER: kano
+  POSTGRES_DB: kano_proxy
+  # The web container writes the docs' canonical URLs from it at start.
+  DOMAIN: localhost:8080
+  GITHUB_REPO: yufeng-kano/kano-proxy
+  RUST_LOG: info

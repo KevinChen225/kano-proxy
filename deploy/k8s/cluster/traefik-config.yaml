@@ -1,0 +1,14 @@
+# k3s's bundled Traefik, tuned like the compose stack's Caddy (deploy/caddy/Caddyfile):
+# model streams and the CLI tunnel are long-lived, and a ten-minute idle gap on a quiet
+# stream is normal. Traefik flushes text/event-stream responses as they arrive.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    additionalArguments:
+      - "--entryPoints.web.transport.respondingTimeouts.readTimeout=30m"
+      - "--entryPoints.web.transport.respondingTimeouts.writeTimeout=30m"
+      - "--entryPoints.web.transport.respondingTimeouts.idleTimeout=30m"

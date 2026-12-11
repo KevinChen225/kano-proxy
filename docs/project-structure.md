@@ -53,7 +53,8 @@ kano-proxy/
       .vitepress/        # site.ts (shared config), config.ts (standalone), llms.ts (llms.txt), theme/
       pages/             # English pages and their Traditional Chinese twins under zh-TW/
       package.json, pnpm-lock.yaml
-  deploy/                # one Dockerfile per service: api/, web/ (nginx.conf, public-origin.sh), caddy/ (Caddyfile)
+  deploy/                # one Dockerfile per service: api/, web/ (nginx.conf, public-origin.sh), caddy/ (Caddyfile),
+                         #   ollama/ and cli/ (the k3s demo's Ollama and tunnel images); k8s/ (Kubernetes manifests, docs/kubernetes.md)
   docs/                  # this documentation set
   scripts/               # install-cli.sh (the published CLI installer), ci/ (the CLI release's tap and bucket bump)
   .github/workflows/     # ci (PR), cli-release (cli-v* Release)
