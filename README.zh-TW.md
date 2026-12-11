@@ -182,6 +182,10 @@ docker compose up -d --build
 
 要改程式的話，請看 [Testing](./docs/testing.md)。`apps/` 下的每個 app 各自建置與測試。
 
+## Kubernetes（k3s）展示
+
+這個 fork 為學校專題加上了 Kubernetes 部署：同樣的映像跑在小型 k3s 叢集（一台筆電加兩台 VM）上，搭配本機的 Ollama 模型，展示自動擴展、負載平衡、自我修復與監控。請看 [deploy/k8s/README.md](./deploy/k8s/README.md)（英文）。
+
 ## 文件
 
 - [開始使用](./apps/docs/pages/zh-TW/guide/getting-started.md)

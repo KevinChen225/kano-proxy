@@ -182,6 +182,10 @@ Point your domain's DNS at the machine and open ports 80 and 443. Caddy obtains 
 
 To work on the code, see [Testing](./docs/testing.md). Each app under `apps/` builds and tests on its own.
 
+## Kubernetes (k3s) demo
+
+This fork adds a Kubernetes setup for a school project: the same images on a small k3s cluster (a laptop and two VMs) with a local Ollama model, showing autoscaling, load balancing, self-healing and monitoring. See [deploy/k8s/README.md](./deploy/k8s/README.md).
+
 ## Documentation
 
 - [Getting started](./apps/docs/pages/guide/getting-started.md)

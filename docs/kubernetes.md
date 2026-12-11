@@ -79,6 +79,7 @@ deploy/
     monitoring/            # kube-prometheus-stack (k3s HelmChart), Grafana admin secret, demo dashboard
     loadtest/              # k6 Job against the model group
     chat/                  # chat page that shows each answer's route (§ Chat demo page)
+    README.md              # overview for the fork's visitors: what the demo shows and how to run it
     DEMO.md                # the on-stage runbook
 ```
 
