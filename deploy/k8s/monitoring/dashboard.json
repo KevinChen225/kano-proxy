@@ -16,7 +16,7 @@
     {
       "id": 100,
       "type": "row",
-      "title": "Status",
+      "title": "Cluster Overview",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -110,32 +110,35 @@
             ]
           }
         }
-      ]
+      ],
+      "description": "Ready condition of each node; red when a node is NotReady."
     },
     {
-      "id": 2,
+      "id": 14,
       "type": "stat",
-      "title": "Ollama pods",
-      "gridPos": {
-        "x": 9,
-        "y": 1,
-        "w": 5,
-        "h": 5
-      },
+      "title": "API",
+      "description": "Ready kano-proxy api pods (1 wanted).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "gridPos": {
+        "x": 9,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
       "targets": [
         {
           "refId": "A",
-          "expr": "max(kube_horizontalpodautoscaler_status_current_replicas{namespace=\"kano-proxy\",horizontalpodautoscaler=\"ollama\"})",
+          "expr": "max(kube_deployment_status_replicas_available{namespace=\"kano-proxy\",deployment=\"api\"})",
           "instant": true
         }
       ],
       "options": {
-        "colorMode": "value",
+        "colorMode": "background",
         "graphMode": "none",
+        "textMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -146,12 +149,22 @@
       },
       "fieldConfig": {
         "defaults": {
+          "unit": "suffix: ready",
+          "decimals": 0,
+          "noValue": "0 ready",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "blue",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
           }
@@ -160,18 +173,19 @@
       }
     },
     {
-      "id": 4,
+      "id": 15,
       "type": "stat",
-      "title": "Web pods available",
-      "gridPos": {
-        "x": 14,
-        "y": 1,
-        "w": 5,
-        "h": 5
-      },
+      "title": "Web",
+      "description": "Ready web pods (2 wanted, on different nodes); orange when only one is left.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 3,
+        "h": 5
       },
       "targets": [
         {
@@ -183,6 +197,7 @@
       "options": {
         "colorMode": "background",
         "graphMode": "none",
+        "textMode": "value",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -193,6 +208,12 @@
       },
       "fieldConfig": {
         "defaults": {
+          "unit": "suffix: ready",
+          "decimals": 0,
+          "noValue": "0 ready",
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -215,30 +236,25 @@
       }
     },
     {
-      "id": 9,
+      "id": 16,
       "type": "stat",
-      "title": "Requests answered (last 5 min)",
-      "gridPos": {
-        "x": 19,
-        "y": 1,
-        "w": 5,
-        "h": 5
-      },
+      "title": "PostgreSQL",
+      "description": "Ready database pods (StatefulSet db).",
       "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "kano-db"
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 1,
+        "w": 3,
+        "h": 5
       },
       "targets": [
         {
           "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "kano-db"
-          },
-          "rawQuery": true,
-          "editorMode": "code",
-          "format": "table",
-          "rawSql": "SELECT 100.0 * count(*) FILTER (WHERE error_code IS NULL) / NULLIF(count(*), 0) AS \"answered\" FROM request_logs WHERE created_at::timestamptz > now() - interval '5 minutes' AND group_name LIKE 'demo%' AND error_code IS DISTINCT FROM 'client_abort'"
+          "expr": "max(kube_statefulset_status_replicas_ready{namespace=\"kano-proxy\",statefulset=\"db\"})",
+          "instant": true
         }
       ],
       "options": {
@@ -255,9 +271,9 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "decimals": 1,
-          "noValue": "no requests",
+          "unit": "suffix: ready",
+          "decimals": 0,
+          "noValue": "0 ready",
           "color": {
             "mode": "thresholds"
           },
@@ -269,12 +285,8 @@
                 "value": null
               },
               {
-                "color": "orange",
-                "value": 95
-              },
-              {
                 "color": "green",
-                "value": 99
+                "value": 1
               }
             ]
           }
@@ -283,9 +295,127 @@
       }
     },
     {
-      "id": 101,
+      "id": 17,
+      "type": "stat",
+      "title": "Tunnel",
+      "description": "Ready tunnel pods: the CLI that carries requests to Ollama.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kube_deployment_status_replicas_available{namespace=\"kano-proxy\",deployment=\"tunnel\"})",
+          "instant": true
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ready",
+          "decimals": 0,
+          "noValue": "0 ready",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "Ollama",
+      "description": "Ready Ollama pods; the HPA keeps 1 to 2.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 21,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(kube_deployment_status_replicas_available{namespace=\"kano-proxy\",deployment=\"ollama\"})",
+          "instant": true
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: ready",
+          "decimals": 0,
+          "noValue": "0 ready",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 102,
       "type": "row",
-      "title": "Load: how busy Ollama and the nodes are",
+      "title": "Horizontal Pod Autoscaling",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -296,95 +426,128 @@
       }
     },
     {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Ollama CPU per pod (cores)",
-      "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 12,
-        "h": 8
-      },
+      "id": 21,
+      "type": "gauge",
+      "title": "HPA CPU vs Target",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "The CPU the HPA sees now: the Ollama pods' average, as a share of their 800m request. Red past the target mark; red for 60 s adds a pod. The gauge ends at the 2-core limit (250 %).",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 8,
+        "h": 8
+      },
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"kano-proxy\",container=\"ollama\"}[1m]))",
-          "legendFormat": "{{pod}}"
+          "expr": "max(kube_horizontalpodautoscaler_status_target_metric{horizontalpodautoscaler=\"ollama\",namespace=\"kano-proxy\",metric_name=\"cpu\",metric_target_type=\"utilization\"})",
+          "legendFormat": "Ollama CPU (average of pods)",
+          "instant": true,
+          "range": false
         },
         {
           "refId": "B",
-          "expr": "0.6 * max(kube_pod_container_resource_requests{namespace=\"kano-proxy\",container=\"ollama\",resource=\"cpu\"})",
-          "legendFormat": "HPA target (60% of request)"
+          "expr": "max(kube_horizontalpodautoscaler_spec_target_metric{horizontalpodautoscaler=\"ollama\",namespace=\"kano-proxy\",metric_name=\"cpu\",metric_target_type=\"utilization\"})",
+          "legendFormat": "target",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "legendFormat": "limit",
+          "expr": "100 * max(kube_pod_container_resource_limits{namespace=\"kano-proxy\",container=\"ollama\",resource=\"cpu\"}) / max(kube_pod_container_resource_requests{namespace=\"kano-proxy\",container=\"ollama\",resource=\"cpu\"})"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "custom": {
-            "lineWidth": 2,
-            "fillOpacity": 10
+          "unit": "percent",
+          "decimals": 0,
+          "displayName": "Ollama CPU (average of pods)",
+          "color": {
+            "mode": "thresholds"
           },
-          "max": 2,
-          "decimals": 2
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "HPA target (60% of request)"
-            },
-            "properties": [
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
               {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
+                "color": "green",
+                "value": null
               },
               {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    8,
-                    6
-                  ]
-                }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 1
+                "color": "red",
+                "value": 60
               }
             ]
           }
-        ]
+        },
+        "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
+        "showThresholdMarkers": true,
+        "showThresholdLabels": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "configFromData",
+          "options": {
+            "configRefId": "B",
+            "applyTo": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "mappings": [
+              {
+                "fieldName": "target",
+                "handlerKey": "threshold1"
+              },
+              {
+                "fieldName": "Time",
+                "handlerKey": "__ignore"
+              }
+            ]
+          }
+        },
+        {
+          "id": "configFromData",
+          "options": {
+            "configRefId": "C",
+            "applyTo": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "mappings": [
+              {
+                "fieldName": "limit",
+                "handlerKey": "max"
+              },
+              {
+                "fieldName": "Time",
+                "handlerKey": "__ignore"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Node CPU usage",
+      "title": "Node CPU Usage",
       "gridPos": {
-        "x": 12,
+        "x": 8,
         "y": 7,
-        "w": 12,
+        "w": 16,
         "h": 8
       },
       "datasource": {
@@ -464,28 +627,16 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
-    },
-    {
-      "id": 102,
-      "type": "row",
-      "title": "Kubernetes reacts: more pods, on the other worker",
-      "collapsed": false,
-      "panels": [],
-      "gridPos": {
-        "x": 0,
-        "y": 15,
-        "w": 24,
-        "h": 1
-      }
+      },
+      "description": "CPU in use on each node."
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Ollama replicas: current vs desired, HPA min and max",
+      "title": "Current vs Desired Replicas",
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 15,
         "w": 12,
         "h": 8
       },
@@ -646,15 +797,16 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
+      },
+      "description": "Ollama pods running (current) and asked for by the HPA (desired), with the HPA's min and max."
     },
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Ready Ollama pods on each node",
+      "title": "Ready Ollama Pods per Node",
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 15,
         "w": 12,
         "h": 8
       },
@@ -736,17 +888,18 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
+      },
+      "description": "Ready Ollama pods on each node; a pod moving to another node shows here."
     },
     {
       "id": 103,
       "type": "row",
-      "title": "Result: what the users get",
+      "title": "Requests",
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 23,
         "w": 24,
         "h": 1
       }
@@ -754,10 +907,10 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Answers finished per 30 s, with the number of Ollama pods",
+      "title": "Request Throughput",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 24,
         "w": 12,
         "h": 9
       },
@@ -870,112 +1023,18 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
-    },
-    {
-      "id": 12,
-      "type": "timeseries",
-      "title": "Time per answer (queue + model)",
-      "gridPos": {
-        "x": 12,
-        "y": 25,
-        "w": 12,
-        "h": 9
       },
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "kano-db"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "kano-db"
-          },
-          "rawQuery": true,
-          "editorMode": "code",
-          "format": "time_series",
-          "rawSql": "SELECT $__timeGroupAlias(ts, '30s'), avg(d) AS \"average\", percentile_cont(0.95) WITHIN GROUP (ORDER BY d) AS \"slowest 5% (p95)\" FROM (SELECT created_at::timestamptz AS ts, extract(epoch FROM created_at::timestamptz - started_at::timestamptz) AS d FROM request_logs WHERE $__timeFilter(created_at::timestamptz) AND group_name LIKE 'demo%' AND created_at::timestamptz < date_bin('30 seconds', now(), TIMESTAMPTZ '1970-01-01') AND error_code IS NULL) t GROUP BY 1 ORDER BY 1"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "unit": "s",
-          "decimals": 1,
-          "custom": {
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "showPoints": "always",
-            "pointSize": 5
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "average"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "slowest 5% (p95)"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      }
-    },
-    {
-      "id": 104,
-      "type": "row",
-      "title": "Reliability: failed requests (a node failure shows here)",
-      "collapsed": false,
-      "panels": [],
-      "gridPos": {
-        "x": 0,
-        "y": 34,
-        "w": 24,
-        "h": 1
-      }
+      "description": "Answers finished per 30 s (bars), with the number of Ollama pods (yellow line, right axis). From kano-proxy's request log."
     },
     {
       "id": 13,
       "type": "timeseries",
-      "title": "Failed requests per 30 s",
+      "title": "Failed Requests",
       "gridPos": {
-        "x": 0,
-        "y": 35,
-        "w": 24,
-        "h": 6
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 9
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -1031,8 +1090,9 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
+      },
+      "description": "Failed demo requests per 30 s; a node failure shows here."
     }
   ],
-  "version": 4
+  "version": 8
 }

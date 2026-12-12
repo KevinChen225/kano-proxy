@@ -24,7 +24,7 @@ make status       # 3 nodes Ready, pods Running, lane-1/2/3 connected
 ## Required (about 13 min)
 
 ### 1. Architecture (1 min)
-- Grafana **Nodes**: all 3 green.
+- Grafana **Cluster Overview**: all 3 nodes and every service green.
 - Terminal B: pods on the laptop (`chen`, the control plane) and the two VMs (workers).
 - Say: db, api and tunnel stay on the server; web is spread over the nodes; Ollama runs only on the workers.
 
@@ -39,10 +39,10 @@ Browser → chat-demo → kano-proxy api → lane → tunnel → ollama Service 
 ```sh
 make load
 ```
-- Grafana **Ollama CPU** crosses the red dashed line (the HPA target).
+- Grafana **HPA CPU vs Target** passes the 60 mark and turns red.
 - Say: CPU must stay above the target for 1 minute before a pod is added, so one question does not scale it.
-- After about 70 s, **Ollama pods** goes 1 → 2, and Terminal B shows the new pod on the other VM.
-- Grafana: **Node CPU** shows both VMs busy. In the **Result** row, **Answers finished per 30 s** rises after the yellow pod line steps to 2 (measured: ~15 → ~28). **Failed requests** stays 0.
+- After about 70 s, Grafana **Ollama** goes from 1 to 2 ready, and Terminal B shows the new pod on the other VM.
+- Grafana: **Node CPU Usage** shows both VMs busy. **Request Throughput** rises after the yellow pod line steps to 2 (measured: ~15 → ~28). **Failed Requests** stays empty.
 - At 2 pods the chat page shows **AT MAX**. Say: one Ollama pod fills a 2-vCPU VM; two per VM was measured slower. More speed needs more nodes (in the cloud, the cluster autoscaler adds them).
 - Once Grafana shows 2–3 taller bars (about 3 min in), press Ctrl+C. This only hides the output; the load keeps running.
 
@@ -63,7 +63,7 @@ Stop the VM that runs the Ollama pod (here worker2):
 ```sh
 multipass stop worker2
 ```
-- After about 1 min, worker2 turns red (NotReady).
+- After about 1 min, worker2 turns red (NotReady) in **Cluster Overview**.
 - After about 1.5 min, a new Ollama pod starts on the other VM. The old one stays **Terminating** until worker2 is back: k8s waits for the node to confirm, so one program never runs twice.
 - Chat fails (503) for about 2 minutes; the website keeps working. Say: self-healing is not zero downtime. Production runs at least two replicas on different nodes.
 

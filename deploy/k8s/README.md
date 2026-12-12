@@ -16,7 +16,7 @@ The cluster is one laptop and two virtual machines on that laptop. The AI model 
 | Scale-down | After the load stops, the HPA goes back to one pod | about 1.5 min after the CPU drops |
 | Planned maintenance, rolling update | `kubectl drain` and a new web version move pods one at a time (PDB) | no failed requests |
 | Isolation | NetworkPolicy blocks the chat page from the database; RBAC lets it read pods but not delete them | checked by `make security` |
-| Monitoring | Prometheus and a Grafana dashboard read from top to bottom: load → reaction → result → failures | |
+| Monitoring | Prometheus and a Grafana dashboard: cluster overview, autoscaling, requests | |
 
 The step-by-step script for presenting it is [DEMO.md](./DEMO.md).
 
