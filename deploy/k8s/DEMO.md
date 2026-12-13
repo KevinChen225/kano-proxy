@@ -63,7 +63,7 @@ Stop the VM that runs the Ollama pod (here worker2):
 ```sh
 multipass stop worker2
 ```
-- After about 1 min, worker2 turns red (NotReady) in **Cluster Overview**.
+- After about 1 min, worker2 turns red (NotReady) in **Cluster Overview**, and the chat page marks its Ollama pod **Unreachable**.
 - After about 1.5 min, a new Ollama pod starts on the other VM. The old one stays **Terminating** until worker2 is back: k8s waits for the node to confirm, so one program never runs twice.
 - Chat fails (503) for about 2 minutes; the website keeps working. Say: self-healing is not zero downtime. Production runs at least two replicas on different nodes.
 

@@ -483,7 +483,9 @@ function drawCluster() {
     for (const p of pods) {
       const card = el("div", "pod" + (serving.has(p.name) ? " serving" : "") + (flashPods.has(p.name) ? " flash" : ""));
       const top = el("div", "pod-top"); const nm = el("span", "pod-name", "Pod " + short(p.name)); nm.title = p.name; top.appendChild(nm);
-      top.appendChild(p.terminating ? el("span", "state warn", "Terminating") : p.ready ? el("span", "state ok", "Ready") : el("span", "state warn", "Starting"));
+      // A pod on a NotReady node is not starting: k8s lost the node and waits 30 s before evicting it.
+      top.appendChild(p.terminating ? el("span", "state warn", "Terminating") : p.ready ? el("span", "state ok", "Ready")
+        : !n.ready ? el("span", "state bad", "Unreachable") : el("span", "state warn", "Starting"));
       card.appendChild(top);
       const cpu = el("div", "cpu"), bar = el("div", "bar"), fill = el("i");
       fill.style.width = Math.min(100, (p.cpu_m || 0) / 20) + "%";
